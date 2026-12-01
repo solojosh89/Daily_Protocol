@@ -75,5 +75,13 @@
 
   "_comment_display": "How times are shown in alerts. displayTzOffset is whole hours from UTC (New York = -4), displayTzLabel is just the text tag.",
   "displayTzOffset": -4,
-  "displayTzLabel": "NY"
+  "displayTzLabel": "NY",
+
+  "_comment_retest": "retestTrack: paper-books the inverted gap retest (retest.mjs) so /perf retest can judge it. Paper only, no alerts.",
+  "retestTrack": true,
+
+  "_comment_solzone": "SOL zone (solzone.mjs): your own setup. The setup timeframe finds SOL + one BOS and draws the fib; the trigger timeframe alerts on the A/B candles at 0.5/0.618/0.786/0.886, on its own small SOL + BOS inside the zone, and on a tap of the failed order block. Change these from Telegram with /tf and /quiet (owner chat only, no restart). Paper-tracked: /perf solzone.",
+  "solZone": true,
+  "solZoneSetupTfs": [240, 60],
+  "solZoneTriggerTfs": [60]
 }

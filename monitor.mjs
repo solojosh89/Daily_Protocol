@@ -1615,7 +1615,7 @@ async function main() {
                   const txt =
                     `🎯 <b>${idTag(inst)} · SOL ZONE ${long ? "BUY" : "SELL"}</b>  (${tfL(htf)} setup, ${tfL(ltf)} trigger)\n` +
                     (kind === "breaker" ? `${how}\n\n` : `Reached the <b>${r.level}</b> at <code>${F(r.levelPrice)}</code>\n${how}\n\n`) +
-                    `Entry ≈ <code>${F(r.entry)}</code> (the trigger candle's close)\n` +
+                    `Entry ≈ <code>${F(r.entry)}</code> (${kind === "breaker" ? `the block's ${long ? "top" : "bottom"} edge` : "the trigger candle's close"})\n` +
                     `Stop <code>${F(r.stop)}</code> (${stopWhy})\n` +
                     `Target <code>${F(r.target)}</code> (fib 0) · <b>${r.rr.toFixed(1)}R</b>\n\n` +
                     `${solLine} · fib 1 <code>${F(su.fib1)}</code> · BOS ${fmtTime(su.bosT, cfg.displayTzOffset, cfg.displayTzLabel)}\n` +
@@ -1634,7 +1634,7 @@ async function main() {
                   let url = null;
                   try {
                     url = await renderOTEChart(inst, { dir: su.dir, dispX: 0, entryNear: r.levelPrice, entryFar: r.entry, stop: r.stop, target: r.target,
-                      sweepT: su.solT, fvg: null, title: `${inst.short} SOL zone ${r.level}` }, lb.slice(-80));
+                      sweepT: su.solT, fvg: null, title: `${inst.short} SOL zone ${kind === "breaker" ? "breaker tap" : r.level}` }, lb.slice(-80));
                   } catch {}
                   if (url && tgReady) { try { logSent(chatId, await tgSendPhoto(token, chatId, url, txt)); } catch { await sendAlert(txt, stream); } }
                   else await sendAlert(txt, stream);
