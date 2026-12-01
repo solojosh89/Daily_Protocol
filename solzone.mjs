@@ -115,7 +115,7 @@ export function findSetups(bars, tfSec = 14400, rest = Math.max(3, Math.round(SZ
       for (let k = sol.known + 1; k <= j + SZ.BOS_WIN && k < bars.length; k++) {
         if (short ? bars[k].high > fib1 : bars[k].low < fib1) break;
         if (short ? bars[k].close < lvl : bars[k].close > lvl) {
-          out.push({ dir, solIdx: j, solT: B.t, bosIdx: k, bosT: bars[k].t + tfSec, fib1, left: sol.left.price, right: sol.right.price, solType: sol.type, bosLevel: lvl });
+          out.push({ dir, breaker: findBreaker(bars, j, short), solIdx: j, solT: B.t, bosIdx: k, bosT: bars[k].t + tfSec, fib1, left: sol.left.price, right: sol.right.price, solType: sol.type, bosLevel: lvl });
           break;
         }
       }
@@ -221,4 +221,47 @@ export function structureTrigger(setup, ltf, tfSec, minLevel = 0) {
     };
   }
   return deadAt != null ? { status: "dead", at: deadAt } : { status: "waiting" };
+}
+
+// FAILED ORDER BLOCK (breaker): for a buy, the last GREEN candle before the
+// drop into the SOL low whose low that drop ran through. Mirrored for a sell:
+// the last RED candle before the rally into the SOL high, run through above.
+// Returns its full range { lo, hi, t } or null.
+export function findBreaker(bars, solIdx, short, look = 40) {
+  for (let k = solIdx - 1; k >= Math.max(1, solIdx - look); k--) {
+    const c = bars[k];
+    const wrongWay = short ? c.close < c.open : c.close > c.open;
+    if (!wrongWay) continue;
+    let ranThrough = false;
+    for (let q = k + 1; q <= solIdx; q++) if (short ? bars[q].high > c.high : bars[q].low < c.low) { ranThrough = true; break; }
+    if (ranThrough) return { lo: c.low, hi: c.high, t: c.t };
+  }
+  return null;
+}
+
+// THIRD TRIGGER: after the BOS, the first candle that taps back into the
+// breaker zone. A hint to go and look, not a confirmation. Entry the zone's
+// near edge, stop beyond its far edge, target fib 0. Also reports where the
+// zone sits on the fib, so you can see when it lines up with 0.5 to 0.886.
+export function breakerTap(setup, ltf, tfSec, minLevel = 0) {
+  const z = setup.breaker;
+  if (!z || minLevel > 0) return { status: minLevel > 0 ? "waiting" : "none" };
+  const short = setup.dir === "SHORT", H = setup.fib1;
+  const start = ltf.findIndex((b) => b.t >= setup.solT);
+  if (start < 0) return { status: "waiting" };
+  let fib0 = short ? Infinity : -Infinity;
+  for (let k = start; k < ltf.length; k++) {
+    const b = ltf[k];
+    if (short ? b.high > H : b.low < H) return { status: "dead", at: b.t };
+    if (b.t >= setup.bosT && (short ? b.high >= z.lo : b.low <= z.hi)) {
+      const entry = short ? z.lo : z.hi, stop = short ? z.hi : z.lo;
+      if (!Number.isFinite(fib0) || !(Math.abs(stop - entry) > 0) || (short ? fib0 >= entry : fib0 <= entry)) return { status: "none" };
+      const mid = (z.lo + z.hi) / 2;
+      const where = (mid - fib0) / (H - fib0);          // 0 = fib 0, 1 = fib 1
+      return { status: "trigger", kind: "breaker", level: 1, levelPrice: entry, zone: z, fibAt: where,
+        fib0, fib1: H, entry, stop, target: fib0, rr: Math.abs(fib0 - entry) / Math.abs(stop - entry), closedAt: b.t };
+    }
+    fib0 = short ? Math.min(fib0, b.low) : Math.max(fib0, b.high);
+  }
+  return { status: "waiting" };
 }

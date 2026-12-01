@@ -516,9 +516,9 @@ export function solZoneText(raw) {
   };
   // grade is "A/B 0.786" or "structure 0.786" (older rows: just "0.786")
   const lvlOf = (r) => String(r.grade || "").split(" ").pop();
-  const kindOf = (r) => (String(r.grade || "").startsWith("structure") ? "structure" : "A/B");
+  const kindOf = (r) => { const g = String(r.grade || ""); return g.startsWith("structure") ? "structure" : g.startsWith("breaker") ? "breaker" : "A/B"; };
   const levels = ["0.5", "0.618", "0.786", "0.886"].map((g) => line(`   at ${g}`, closed.filter((r) => lvlOf(r) === g)));
-  const kinds = [["A/B", "A/B candles"], ["structure", "small-timeframe structure"]].map(([k, label]) => line(`   ${label}`, closed.filter((r) => kindOf(r) === k)));
+  const kinds = [["A/B", "A/B candles"], ["structure", "small-timeframe structure"], ["breaker", "failed order block tap"]].map(([k, label]) => line(`   ${label}`, closed.filter((r) => kindOf(r) === k)));
   const tfs = [...new Set(closed.map((r) => r.tf))].sort((a, b) => b - a).map((t) => line(`   ${TF_NAME[t] || t + "m"} trigger`, closed.filter((r) => r.tf === t)));
   const pairs = [...new Set(closed.map((r) => r.instKey))].sort().map((k) => line(`   ${k}`, closed.filter((r) => r.instKey === k)));
   return `${head}\n${line("All alerts", closed)}\n\n<b>By trigger</b>\n${kinds.join("\n")}\n\n<b>By level</b>\n${levels.join("\n")}\n` +

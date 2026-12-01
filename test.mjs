@@ -505,6 +505,12 @@ group("sol zone setups");
   ok("a high swept only 4 candles after it formed never rested, so it is not clean",
     !findSetups(quick.b, S4).some((x) => x.dir === "SHORT" && x.solIdx === quick.sweep && x.solType === "single"));
   const runs = bars.map((x, i) => (i === sweep ? c(sweep, 101.5, 106, 101, 105.5) : i === sweep + 1 ? c(sweep + 1, 105.5, 106, 105.2, 105.8) : x));
+  ok("the failed order block is the last red candle the rally ran through on its way to the SOL",
+    s && s.breaker && s.breaker.lo === 98 && s.breaker.hi === 101.5, JSON.stringify(s && s.breaker));
+  const { breakerTap } = await import("./solzone.mjs");
+  const tap = breakerTap(s, bars, S4);
+  ok("price coming back up into it after the BOS is a tap: entry its low, stop above it, target fib 0",
+    tap.status === "trigger" && tap.entry === 98 && tap.stop === 101.5 && tap.target === 97, JSON.stringify(tap));
   ok("taking the high and staying above it is a run, not an SOL", !findSetups(runs, S4).some((x) => x.dir === "SHORT" && x.solIdx === sweep));
 }
 

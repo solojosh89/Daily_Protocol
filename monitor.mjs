@@ -30,7 +30,7 @@ import { logSent, purgeSent, backupData } from "./cleanup.mjs";
 import { loadPaper, savePaper, recordSetup, resolveOpen } from "./paper.mjs";
 import { settleFirstHour } from "./firsthour.mjs";
 import { settleRetest, RT } from "./retest.mjs";
-import { findSetups, ladder, structureTrigger, SZ } from "./solzone.mjs";
+import { findSetups, ladder, structureTrigger, breakerTap, SZ } from "./solzone.mjs";
 import { loadExec, saveExec, decide as execDecide } from "./exec.mjs";
 import { logEvent } from "./log.mjs";
 import { loadConfig, saveField } from "./config.mjs";
@@ -1588,7 +1588,7 @@ async function main() {
                 // two triggers, tracked separately: the A/B candles, and the
                 // trigger timeframe building its own SOL + BOS inside the zone
                 // the small-structure trigger needs a SMALLER timeframe than the setup
-                for (const [kind, fn] of [["ab", ladder], ["structure", structureTrigger]].filter(([k]) => k === "ab" || ltf < htf)) {
+                for (const [kind, fn] of [["ab", ladder], ["structure", structureTrigger], ["breaker", breakerTap]].filter(([k]) => k !== "structure" || ltf < htf)) {
                   const id = kind === "ab" ? baseId : `${baseId}|${kind}`;
                   // a failed level does not end the setup: deeper levels can still alert
                   const st = state.solZone[id];
@@ -1603,16 +1603,18 @@ async function main() {
                   const F = (p) => fmt(p, d);
                   const tfL = (t) => (t >= 60 ? `${t / 60}H` : `${t}m`);
                   const long = su.dir === "LONG";
-                  const how = kind === "ab"
+                  const how = kind === "breaker"
+                    ? `<b>Hint: tapped the failed order block</b> <code>${F(r.zone.lo)} – ${F(r.zone.hi)}</code>, the last ${long ? "green" : "red"} candle the move ran through on its way to the SOL. It sits at <b>${r.fibAt.toFixed(2)}</b> of the fib${r.fibAt >= 0.5 && r.fibAt <= 0.886 ? ", inside your 0.5 to 0.886 zone" : ""}. Go and watch it.`
+                    : kind === "ab"
                     ? `<b>Trigger: A/B candles.</b> A ${long ? "red" : "green"} candle pushed into the level, B ${long ? "green" : "red"} closed back ${long ? "above" : "below"} it.`
                     : `<b>Trigger: ${tfL(ltf)} structure.</b> Inside the zone, ${tfL(ltf)} made its own SOL (${r.subType === "single" ? "clean sweep" : "pair"}) and its own BOS.`;
-                  const stopWhy = kind === "ab" ? (long ? "below the wicks" : "above the wicks") : (long ? "below the small SOL" : "above the small SOL");
+                  const stopWhy = kind === "breaker" ? (long ? "below the block" : "above the block") : kind === "ab" ? (long ? "below the wicks" : "above the wicks") : (long ? "below the small SOL" : "above the small SOL");
                   const solLine = su.solType === "single"
                     ? `SOL clean sweep of <code>${F(su.left)}</code>`
                     : `SOL took the pair <code>${F(su.left)}</code> &amp; <code>${F(su.right)}</code>`;
                   const txt =
                     `🎯 <b>${idTag(inst)} · SOL ZONE ${long ? "BUY" : "SELL"}</b>  (${tfL(htf)} setup, ${tfL(ltf)} trigger)\n` +
-                    `Reached the <b>${r.level}</b> at <code>${F(r.levelPrice)}</code>\n${how}\n\n` +
+                    (kind === "breaker" ? `${how}\n\n` : `Reached the <b>${r.level}</b> at <code>${F(r.levelPrice)}</code>\n${how}\n\n`) +
                     `Entry ≈ <code>${F(r.entry)}</code> (the trigger candle's close)\n` +
                     `Stop <code>${F(r.stop)}</code> (${stopWhy})\n` +
                     `Target <code>${F(r.target)}</code> (fib 0) · <b>${r.rr.toFixed(1)}R</b>\n\n` +
@@ -1624,7 +1626,7 @@ async function main() {
                     const book = loadPaper();
                     recordSetup(book, { instKey: inst.key, tf: ltf, level: r.level, dir: su.dir, entry: r.entry, stop: r.stop, target: r.target,
                       levelPrice: r.levelPrice, setupId: `SOLZONE:${id}:${r.level}`, source: "solzone",
-                      grade: `${kind === "ab" ? "A/B" : "structure"} ${r.level}`, openedAt: r.closedAt, session: sessionOf(r.closedAt) });
+                      grade: kind === "breaker" ? `breaker ${r.fibAt >= 0.5 && r.fibAt <= 0.886 ? "in zone" : "outside zone"}` : `${kind === "ab" ? "A/B" : "structure"} ${r.level}`, openedAt: r.closedAt, session: sessionOf(r.closedAt) });
                     savePaper(book);
                   }
                   if (!fresh) continue;
