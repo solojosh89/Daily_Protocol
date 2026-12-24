@@ -104,7 +104,11 @@ export function loadConfig() {
     // Timing clock (measured, sweeptiming-study.mjs): completion-zone reminders.
     // OPEN when the first side is taken in hour 1 (82% of completions start so);
     // CLOSED at 3h15 with no completion (90% of completions would have arrived).
-    timingClock: c.timingClock ?? true,
+    // Default OFF since 2026-12-24 (noise): it is a reminder, never an entry.
+    timingClock: c.timingClock ?? false,
+    // the provisional alert alertLeadMinutes before the 4H close; the confirmed
+    // one at the close is separate and always sent
+    formingAlert: c.formingAlert ?? true,
     // 15m SOL check on the FIRST side taken. Default OFF (user: "too much") —
     // one-side takes are 74% continuation noise. The chart album + 15m SOL
     // verdict now ride on the BOTH-SIDES-TAKEN alert instead (the real setup).

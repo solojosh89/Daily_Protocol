@@ -511,6 +511,12 @@ group("sol zone setups");
   const tap = breakerTap(s, bars, S4);
   ok("price coming back up into it after the BOS is a tap: entry its low, stop above it, target fib 0",
     tap.status === "trigger" && tap.entry === 98 && tap.stop === 101.5 && tap.target === 97, JSON.stringify(tap));
+  const { muteReason } = await import("./solzone.mjs");
+  const T0 = 1700000000, H = 3600;
+  ok("a failed order block tap is sent inside the fib zone and only booked outside it",
+    muteReason({ kind: "breaker", fibAt: 0.7 }, undefined, T0) === null && muteReason({ kind: "breaker", fibAt: 0.3 }, undefined, T0) !== null);
+  ok("a second trigger on the same move stays quiet for 4 hours, then alerts again",
+    muteReason({ kind: "ab" }, T0 - 3 * H, T0) !== null && muteReason({ kind: "ab" }, T0 - 4 * H, T0) === null);
   ok("taking the high and staying above it is a run, not an SOL", !findSetups(runs, S4).some((x) => x.dir === "SHORT" && x.solIdx === sweep));
 }
 

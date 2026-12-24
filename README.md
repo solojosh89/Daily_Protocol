@@ -148,7 +148,7 @@ It also carries **relative geometry** — Candle B (the forming candle) measured
 the chart: time used, price covered, efficiency, coverage of A, and distance still to the opposite
 side. It's pure facts, no prediction (`statusUpdateEnabled` to toggle).
 
-Honest by design: the first-sweep alert carries the **real base rate** (from `conditional-gap.mjs`,
+Honest by design: the first-sweep alert carries the **real base rate** (from `research/conditional-gap.mjs`,
 624 candles) that the opposite side completes before close — which is low. It's a *state* notification, not
 a trade signal. To keep it from spamming, it only fires for a **fresh** breach and only while
 the candle is within `firstSweepMaxElapsedPct` (default 50%) — past halfway, completion odds
@@ -243,12 +243,12 @@ watch everything, but the pattern is only *meaningful* on the real markets (Gold
 - `ltf.mjs` — the 15m entry / Sweep-Of-Liquidity finder
 - `firstsweep.mjs` — Stage-2 mid-candle first-sweep snapshot + completion odds
 - `narrative.mjs` — Candle B multi-sweep catalogue + chronological narrative
-- `execution-window.mjs` — research: does the best Candle-C entry cluster in the first ~75 min?
+- `research/execution-window.mjs` — research: does the best Candle-C entry cluster in the first ~75 min?
 - `geometry.mjs` — relative geometry of candle B vs candle A (coverage, extension, position, remaining)
 - `log.mjs` — appends every event to `events.jsonl` (the research database)
 - `whatsapp.mjs` — Meta WhatsApp Cloud API sender + HTML-to-WhatsApp-markdown converter
 - `stats.mjs` — queries `events.jsonl` by session / H4 candle
-- `conditional-gap.mjs`, `timing-study.mjs`, `state-transition.mjs`, `features.mjs` — research scripts (sweep timing, state, feature dataset → `features.csv`)
+- `research/` — every backtest and study script; the live bot uses none of them. Run from this folder, e.g. `node research/timing-study.mjs` (sweep timing, state, feature dataset → `features.csv`)
 - `deriv.mjs` — Deriv WebSocket data + instrument list (with verified `dataSrc` per instrument)
 - `tv.mjs` — TradingView's own data feed (no login) — used for instruments where Deriv diverged
 - `source.mjs` — routes each instrument to Deriv or TradingView based on `dataSrc`

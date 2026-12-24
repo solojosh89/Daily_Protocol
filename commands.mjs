@@ -427,6 +427,8 @@ export async function weatherMessage(arg, cfg = loadConfig()) {
 const QUIET = [
   ["solZone", "🎯 SOL zone (your setup)"],
   ["progressAlerts", "⏳ Progress pings while a 4H candle forms"],
+  ["timingClock", "⏱️ Timing clock reminders (not entries)"],
+  ["formingAlert", "⏰ Early warning before the 4H close"],
   ["ictSweepAlerts", "💧 ICT 'pool swept' heads-ups (not entries)"],
   ["ictAlerts", "🔁 ICT full setups"],
   ["oteAlert", "📐 OTE zone alerts"],
@@ -436,7 +438,7 @@ const QUIET = [
   ["statusUpdateEnabled", "📊 Mid-candle status updates"],
   ["sweep15Alert", "🕒 15m sweep alerts"],
 ];
-const QUIET_MODE_OFF = ["progressAlerts", "ictSweepAlerts", "ictAlerts", "oteAlert", "firstSweepAlert", "statusUpdateEnabled", "sweep15Alert", "narrativeEnabled"];
+const QUIET_MODE_OFF = ["progressAlerts", "timingClock", "ictSweepAlerts", "ictAlerts", "oteAlert", "firstSweepAlert", "statusUpdateEnabled", "sweep15Alert", "narrativeEnabled"];
 const TF_NAME = { 240: "4H", 60: "1H", 30: "30m", 15: "15m" };
 
 function pairsKeyboard(cfg) {
@@ -563,7 +565,8 @@ async function handleCommand(token, text, store, chatId) {
 ` +
       `<b>/perf</b> — the SETUP scoreboard: every alert auto-recorded &amp; settled at stop/target. Slice it: <code>/perf level</code>, <code>/perf tf</code>, <code>/perf V50</code>, <code>/perf manip</code>\n` +
       `<b>/perf firsthour</b> — live test of "wait for C's first hour to move your way"\n` +
-      `<b>/perf retest</b> — live test of the inverted gap retest entry\n\n` +
+      `<b>/perf retest</b> — live test of the inverted gap retest entry\n` +
+      `<b>/perf solzone</b> — how your SOL zone alerts are doing, by trigger, level and pair\n\n` +
       `<b>Channels:</b> add this bot as admin to a group/channel, then post one of these there:\n` +
       `<code>/link reals</code> — Gold/Nasdaq/GBPJPY alerts only\n` +
       `<code>/link deriv</code> — Deriv synthetics (SOL-fib) alerts only\n` +

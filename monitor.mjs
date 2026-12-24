@@ -30,7 +30,7 @@ import { logSent, purgeSent, backupData } from "./cleanup.mjs";
 import { loadPaper, savePaper, recordSetup, resolveOpen } from "./paper.mjs";
 import { settleFirstHour } from "./firsthour.mjs";
 import { settleRetest, RT } from "./retest.mjs";
-import { findSetups, ladder, structureTrigger, breakerTap, SZ } from "./solzone.mjs";
+import { findSetups, ladder, structureTrigger, breakerTap, muteReason, inFibZone, SZ } from "./solzone.mjs";
 import { loadExec, saveExec, decide as execDecide } from "./exec.mjs";
 import { logEvent } from "./log.mjs";
 import { loadConfig, saveField } from "./config.mjs";
@@ -70,7 +70,7 @@ function saveOteSeen(seen) { try { writeFileSync(OTE_SEEN_PATH, JSON.stringify(s
 // (seen live 2026-07-03: 19:45 + 19:52 same candle after a restart) and
 // silently-swallowed milestones. Data file — deploys never overwrite it.
 const RUN_STATE_PATH = join(MDIR, "state.json");
-const RUN_STATE_KEYS = ["lastSeen", "formingSeen", "firstSweepSeen", "statusSeen", "progSeen", "sweep15Seen", "sweep15Pending", "tcSeen", "reports", "solFib", "backup", "firstHour", "fhWeekly", "ict", "retest", "solZone"];
+const RUN_STATE_KEYS = ["lastSeen", "formingSeen", "firstSweepSeen", "statusSeen", "progSeen", "sweep15Seen", "sweep15Pending", "tcSeen", "reports", "solFib", "backup", "firstHour", "fhWeekly", "ict", "retest", "solZone", "solZoneSent"];
 function loadRunState() {
   let raw = {};
   if (existsSync(RUN_STATE_PATH)) { try { raw = JSON.parse(readFileSync(RUN_STATE_PATH, "utf8")); } catch {} }
@@ -139,7 +139,7 @@ function passesFilter(sig, cfg) {
 
 const nowSec = () => Math.floor(Date.now() / 1000);
 // settings Telegram is allowed to change while the bot runs
-const LIVE_KEYS = ["instruments", "firstSweepAlert", "statusUpdateEnabled", "progressAlerts", "sweep15Alert", "ictAlerts", "ictSweepAlerts", "oteAlert", "synthSetups", "riskCards", "narrativeEnabled"];
+const LIVE_KEYS = ["instruments", "firstSweepAlert", "statusUpdateEnabled", "progressAlerts", "sweep15Alert", "ictAlerts", "ictSweepAlerts", "oteAlert", "synthSetups", "riskCards", "narrativeEnabled", "timingClock", "formingAlert"];
 
 // Most recent CLOSED 4H candle = last candle whose window has fully elapsed.
 function lastClosed(candles) {
@@ -474,7 +474,7 @@ async function evaluate(cfg, state, emit, emitFirstSweep, emitStatus, emitMilest
     }
 
     // (A) FORMING heads-up — fire once per forming candle when within the lead window.
-    if (cfg.alertLeadMinutes > 0) {
+    if (cfg.formingAlert !== false && cfg.alertLeadMinutes > 0) {
       const fc = formingCandle(candles);
       if (fc && state.formingSeen[inst.key] !== fc.cur.t) {
         const minsLeft = (fc.cur.t + GRAN - nowSec()) / 60;
@@ -1569,6 +1569,7 @@ async function main() {
           const trig = (live.solZoneTriggerTfs || [60]).map(Number).filter((t) => TF_SEC[t]);
           const insts = live.instruments === "all" ? INSTRUMENTS : INSTRUMENTS.filter((i) => live.instruments.includes(i.key));
           state.solZone = state.solZone || {};
+          state.solZoneSent = state.solZoneSent || {};   // last alert per pair + direction
           const nowS = nowSec();
           for (const inst of insts) {
            const cache = {};
@@ -1604,7 +1605,7 @@ async function main() {
                   const tfL = (t) => (t >= 60 ? `${t / 60}H` : `${t}m`);
                   const long = su.dir === "LONG";
                   const how = kind === "breaker"
-                    ? `<b>Hint: tapped the failed order block</b> <code>${F(r.zone.lo)} – ${F(r.zone.hi)}</code>, the last ${long ? "green" : "red"} candle the move ran through on its way to the SOL. It sits at <b>${r.fibAt.toFixed(2)}</b> of the fib${r.fibAt >= 0.5 && r.fibAt <= 0.886 ? ", inside your 0.5 to 0.886 zone" : ""}. Go and watch it.`
+                    ? `<b>Hint: tapped the failed order block</b> <code>${F(r.zone.lo)} – ${F(r.zone.hi)}</code>, the last ${long ? "green" : "red"} candle the move ran through on its way to the SOL. It sits at <b>${r.fibAt.toFixed(2)}</b> of the fib${inFibZone(r.fibAt) ? ", inside your 0.5 to 0.886 zone" : ""}. Go and watch it.`
                     : kind === "ab"
                     ? `<b>Trigger: A/B candles.</b> A ${long ? "red" : "green"} candle pushed into the level, B ${long ? "green" : "red"} closed back ${long ? "above" : "below"} it.`
                     : `<b>Trigger: ${tfL(ltf)} structure.</b> Inside the zone, ${tfL(ltf)} made its own SOL (${r.subType === "single" ? "clean sweep" : "pair"}) and its own BOS.`;
@@ -1626,10 +1627,14 @@ async function main() {
                     const book = loadPaper();
                     recordSetup(book, { instKey: inst.key, tf: ltf, level: r.level, dir: su.dir, entry: r.entry, stop: r.stop, target: r.target,
                       levelPrice: r.levelPrice, setupId: `SOLZONE:${id}:${r.level}`, source: "solzone",
-                      grade: kind === "breaker" ? `breaker ${r.fibAt >= 0.5 && r.fibAt <= 0.886 ? "in zone" : "outside zone"}` : `${kind === "ab" ? "A/B" : "structure"} ${r.level}`, openedAt: r.closedAt, session: sessionOf(r.closedAt) });
+                      grade: kind === "breaker" ? `breaker ${inFibZone(r.fibAt) ? "in zone" : "outside zone"}` : `${kind === "ab" ? "A/B" : "structure"} ${r.level}`, openedAt: r.closedAt, session: sessionOf(r.closedAt) });
                     savePaper(book);
                   }
                   if (!fresh) continue;
+                  // booked above either way; only the Telegram message is held back
+                  const sentKey = `${inst.key}|${su.dir}`, mute = muteReason(r, state.solZoneSent[sentKey], nowS);
+                  if (mute) { console.log(`   not sent: ${mute}`); continue; }
+                  state.solZoneSent[sentKey] = nowS;
                   const stream = inst.key.startsWith("V") ? "deriv" : "reals";
                   let url = null;
                   try {

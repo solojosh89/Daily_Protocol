@@ -53,7 +53,10 @@ export const INSTRUMENTS = [
 // Leading identity tag for every alert headline: "🥇 GOLD", "🟪 V75s"…
 export const idTag = (inst) => `${inst.emoji || "▫️"} ${inst.short || inst.label}`;
 
+// Deriv is retiring the legacy hosts (all three answered 530 / DNS error on
+// 2026-12-24). The new public feed needs no login and replies in the same shape.
 const ENDPOINTS = [
+  "wss://api.derivws.com/trading/v1/options/ws/public",
   "wss://ws.derivws.com/websockets/v3?app_id=1089",
   "wss://ws.binaryws.com/websockets/v3?app_id=1089",
   "wss://blue.derivws.com/websockets/v3?app_id=1089",

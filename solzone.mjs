@@ -239,6 +239,17 @@ export function findBreaker(bars, solIdx, short, look = 40) {
   return null;
 }
 
+// NOISE GATE: why a trigger should be booked but not sent, or null to send it.
+// Several triggers often fire on one move (4H and 1H setups, A/B and block
+// tap), so one alert per pair and direction every QUIET_HOURS is enough.
+export const QUIET_HOURS = 4;
+export const inFibZone = (at) => at >= 0.5 && at <= 0.886;
+export function muteReason(r, lastSentAt, now) {
+  if (r.kind === "breaker" && !inFibZone(r.fibAt)) return "block outside the fib zone";
+  if (lastSentAt && now - lastSentAt < QUIET_HOURS * 3600) return "same move already alerted";
+  return null;
+}
+
 // THIRD TRIGGER: after the BOS, the first candle that taps back into the
 // breaker zone. A hint to go and look, not a confirmation. Entry the zone's
 // near edge, stop beyond its far edge, target fib 0. Also reports where the
